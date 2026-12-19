@@ -20,6 +20,14 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Ranger les fichiers de l'agent
+        run: |
+          mkdir -p agent
+          for f in __init__ ai main notify scoring sheets vinted; do
+            if [ -f "$f.py" ] && [ ! -f "agent/$f.py" ]; then mv "$f.py" agent/; fi
+          done
+          touch agent/__init__.py
+          ls agent
       - name: Passage de l'agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
