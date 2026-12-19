@@ -1,0 +1,82 @@
+# Réglages de l'agent. Modifie ce fichier directement sur GitHub (icône crayon).
+
+# Catégorie Vinted « Matériel de pêche et leurres »
+categorie_vinted: 4643
+
+# Recherches lancées à chaque passage (fautes de frappe volontaires incluses).
+recherches:
+  - megabass
+  - megabas
+  - gan craft
+  - gancraft
+  - deps
+  - duo realis
+  - ryuki
+  - smith d-contact
+  - illex
+  - lucky craft
+  - evergreen
+  - jackall
+  - zipbaits
+  - imakatsu
+  - sp-c
+  - jdm
+  - leurres japonais
+  - lot leurres
+  - boite leurres
+  - lot poissons nageurs
+
+pages_par_recherche: 1
+pause_entre_requetes_s: [2, 4]
+max_pistes_par_passage: 15
+ignorer_vendeurs_pro: false
+analyser_lots_generiques: true
+
+# Estimation de l'ancienneté d'une annonce à partir de son numéro
+# (environ 17 millions d'annonces publiées par jour sur Vinted, mesuré en décembre 2026).
+ids_par_jour: 17000000
+
+seuils:
+  port_achat_estime: 4          # € de port payés à l'achat
+  frais_revente: 3              # € par pièce : envoi, emballage, casse
+  marge_min_eur: 10             # marge minimale pour retenir une piste
+  marge_min_alerte_eur: 15      # marge minimale pour une alerte Telegram
+  prix_max_recherche: 200       # ignore les annonces plus chères
+  prix_max_lot: 150
+  prix_max_par_piece_lot_generique: 2.5
+  prix_max_edition_limitee: 60
+  prix_max_marque_seule: 8      # pièce de marque premium sans modèle reconnu
+
+# Mots qui signalent une édition limitée
+mots_editions_limitees:
+  - sp-c
+  - spc
+  - limited
+  - limitee
+  - limite
+  - edition limitee
+  - exhibition
+  - jdm
+  - japan limited
+  - collector
+
+# Marques premium hors grille : déclenchent l'analyse des lots et petits prix
+marques_premium:
+  Jackall: [jackall]
+  Zipbaits: [zipbaits, zip baits]
+  Imakatsu: [imakatsu]
+  O.S.P: [osp, o s p]
+  Daiwa (leurres): [daiwa seabass hunter]
+  Nories: [nories]
+  Ima: [ima komomo, ima sasuke]
+  Bassday: [bassday]
+  Tackle House: [tackle house]
+  Sakura: [sakura]
+
+ia:
+  active: true
+  modele: claude-sonnet-5-5     # plus économique : claude-haiku-5-5
+  max_photos: 4
+  max_appels_par_jour: 60       # plafond de dépense
+
+fichier_cibles: cibles.csv
