@@ -171,40 +171,60 @@ def telegram_pass(cfg, targets, budget, token, chat_id, offset) -> tuple[list, i
     new_offset = max(u["update_id"] for u in updates) + 1
     rows, handled = [], 0
     for req in inbox.group_requests(updates, chat_id):
-        text = "\n".join(req["texts"])
-        if inbox.is_help(text) or (not req["photos"] and not inbox.VINTED_URL_RE.search(text)):
-            tg.send(token, chat_id, inbox.HELP_TEXT, reply_to=req["message_id"])
+        try:
+            row = handle_request(req, cfg, targets, budget, token, chat_id)
+        except Exception as e:  # une annonce en échec ne doit pas bloquer les suivantes
+            log.exception("Annonce Telegram en échec")
+            tg.send(token, chat_id, f"Je n'ai pas pu traiter cet envoi ({type(e).__name__}). "
+                    "Renvoie-le, je réessaierai au prochain passage.", reply_to=req["message_id"])
             continue
-        parsed = inbox.parse_request(req)
-        listing = inbox.make_listing(parsed, req)
-        for file_id in req["photos"][:4]:
-            data = tg.download_file(token, file_id)
-            if data:
-                listing.images.append((data, "image/jpeg"))
-        if parsed["url"]:
-            try:
-                page = fetch_item(parsed["url"])
-                listing.title = listing.title or page["title"]
-                listing.description = page["description"]
-                listing.photos = page["photos"][:4]
-                if listing.price is None:
-                    listing.price = page["price"]
-            except VintedBlocked:
-                if not listing.images:
-                    tg.send(token, chat_id, "Vinted m'empêche d'ouvrir ce lien. Renvoie-le avec 2 à 4 "
-                            "captures d'écran (photos et prix) dans le même envoi.", reply_to=req["message_id"])
-                    continue
-        ev = evaluate(listing, targets, cfg)
-        ai = budget.run(listing, ev, targets, "expert") or budget.run(listing, ev, targets, "tri")
-        if not ai:
-            why = budget.problem or "réponse de l'IA illisible"
-            tg.send(token, chat_id, f"Analyse IA impossible : {why}", reply_to=req["message_id"])
-        reco, resale, margin, offer = decide(ev, ai, listing, cfg)
-        tg.send(token, chat_id, tg.format_verdict(listing, ev, reco, resale, margin, offer, ai),
-                reply_to=req["message_id"])
-        rows.append(opportunity_row(listing, ev, ai, reco, resale, margin, offer))
-        handled += 1
+        if row:
+            rows.append(row)
+            handled += 1
     return rows, new_offset, handled
+
+
+def image_type(data: bytes) -> str:
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"
+
+
+def handle_request(req, cfg, targets, budget, token, chat_id) -> list | None:
+    text = "\n".join(req["texts"])
+    if inbox.is_help(text) or (not req["photos"] and not inbox.VINTED_URL_RE.search(text)):
+        tg.send(token, chat_id, inbox.HELP_TEXT, reply_to=req["message_id"])
+        return None
+    parsed = inbox.parse_request(req)
+    listing = inbox.make_listing(parsed, req)
+    for file_id in req["photos"][:4]:
+        data = tg.download_file(token, file_id)
+        if data:
+            listing.images.append((data, image_type(data)))
+    if parsed["url"]:
+        try:
+            page = fetch_item(parsed["url"])
+            listing.title = listing.title or page["title"]
+            listing.description = page["description"]
+            listing.photos = page["photos"][:4]
+            if listing.price is None:
+                listing.price = page["price"]
+        except VintedBlocked:
+            if not listing.images:
+                tg.send(token, chat_id, "Vinted m'empêche d'ouvrir ce lien. Renvoie-le avec 2 à 4 "
+                        "captures d'écran (photos et prix) dans le même envoi.", reply_to=req["message_id"])
+                return None
+    ev = evaluate(listing, targets, cfg)
+    ai = budget.run(listing, ev, targets, "expert") or budget.run(listing, ev, targets, "tri")
+    if not ai:
+        why = budget.problem or "réponse de l'IA illisible"
+        tg.send(token, chat_id, f"Analyse IA impossible : {why}", reply_to=req["message_id"])
+    reco, resale, margin, offer = decide(ev, ai, listing, cfg)
+    tg.send(token, chat_id, tg.format_verdict(listing, ev, reco, resale, margin, offer, ai),
+            reply_to=req["message_id"])
+    return opportunity_row(listing, ev, ai, reco, resale, margin, offer)
 
 
 def run(config_path: Path, dry_run: bool) -> int:

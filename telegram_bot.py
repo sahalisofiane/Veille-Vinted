@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import time
 
 import requests
 
@@ -10,15 +11,14 @@ FILE_API = "https://api.telegram.org/file/bot{token}/{path}"
 
 
 def _call(token: str, method: str, **data) -> dict:
-    """Appelle l'API Telegram. Les paramètres sont envoyés tels quels à Telegram."""
-    try:
-        r = requests.post(API.format(token=token, method=method), data=data, timeout=30)
-    except requests.RequestException:
-        return {"ok": False}
-    try:
-        return r.json()
-    except ValueError:
-        return {"ok": False}
+    """Appelle l'API Telegram (3 tentatives en cas de coupure réseau)."""
+    for attempt in range(3):
+        try:
+            r = requests.post(API.format(token=token, method=method), data=data, timeout=30)
+            return r.json()
+        except (requests.RequestException, ValueError):
+            time.sleep(2 * (attempt + 1))
+    return {"ok": False}
 
 
 def send(token: str, chat_id: str, text: str, photo_url: str | None = None, reply_to: int | None = None) -> bool:
@@ -44,8 +44,15 @@ def download_file(token: str, file_id: str) -> bytes | None:
     path = (res.get("result") or {}).get("file_path")
     if not path:
         return None
-    r = requests.get(FILE_API.format(token=token, path=path), timeout=30)
-    return r.content if r.ok else None
+    for attempt in range(3):
+        try:
+            r = requests.get(FILE_API.format(token=token, path=path), timeout=30)
+            if r.ok:
+                return r.content
+        except requests.RequestException:
+            pass
+        time.sleep(2 * (attempt + 1))
+    return None
 
 
 def format_verdict(listing, ev, reco: str, resale, margin, offer, ai: dict) -> str:
