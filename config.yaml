@@ -1,0 +1,74 @@
+# Réglages de l'agent. Modifiable directement sur GitHub (icône crayon).
+
+ebay:
+  marketplaces: [EBAY_FR, EBAY_DE]   # eBay France et Allemagne
+  resultats_par_recherche: 100
+  age_max_jours: 3                   # ignore les annonces à prix fixe plus anciennes
+  encheres_fin_max_heures: 48        # enchères : seulement celles qui finissent bientôt
+  categorie: ""                      # laisser vide
+  recherches:
+    - megabass
+    - gan craft
+    - deps leurre
+    - deps wobbler
+    - duo realis
+    - duo ryuki
+    - smith d-contact
+    - illex squad minnow
+    - lucky craft pointer
+    - evergreen leurre
+    - jackall leurre
+    - megabass sp-c
+    - lot leurres japonais
+    - konvolut wobbler megabass
+
+max_pistes_par_passage: 15
+analyser_lots_generiques: true
+
+seuils:
+  port_achat_estime: 5          # € de port si l'annonce ne l'indique pas
+  frais_revente: 3              # € par pièce : envoi, emballage, casse
+  marge_min_eur: 10             # marge minimale pour retenir une piste
+  marge_min_alerte_eur: 15      # marge minimale pour une alerte Telegram
+  prix_max_recherche: 200
+  prix_max_lot: 150
+  prix_max_par_piece_lot_generique: 2.5
+  prix_max_edition_limitee: 60
+  prix_max_marque_seule: 8
+
+mots_editions_limitees:
+  - sp-c
+  - spc
+  - limited
+  - limitee
+  - edition limitee
+  - exhibition
+  - jdm
+  - japan limited
+  - collector
+
+marques_premium:
+  Jackall: [jackall]
+  Zipbaits: [zipbaits, zip baits]
+  Imakatsu: [imakatsu]
+  O.S.P: [osp, o s p]
+  Nories: [nories]
+  Bassday: [bassday]
+  Tackle House: [tackle house]
+
+ia:
+  active: true
+  # Tri automatique des annonces eBay : modèle rapide et très bon marché (~0,001 $ l'analyse)
+  tri:
+    modele: claude-haiku-5-5
+    max_photos: 2
+    max_appels_par_jour: 200
+  # Contre-expertise : annonces Vinted envoyées sur Telegram + pistes eBay prometteuses
+  # avant alerte (~0,02 $ l'analyse)
+  expert:
+    modele: claude-sonnet-5-5
+    max_photos: 4
+    max_appels_par_jour: 40
+  confirmer_avec_expert: true
+
+fichier_cibles: cibles.csv
