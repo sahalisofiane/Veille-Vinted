@@ -102,7 +102,9 @@ class AIBudget:
             self.problem = f"clé Claude refusée ({str(e)[:120]})"
             log.error("Clé Claude refusée : l'analyse IA est coupée pour ce passage.")
         except Exception as e:  # une annonce en échec ne doit pas arrêter le passage
-            log.warning("Analyse IA impossible : %s", e)
+            msg = f"{type(e).__name__} : {str(e)[:200]}"
+            log.warning("Analyse IA impossible : %s", msg)
+            self.problem = self.problem or f"erreur IA ({msg})"
         return {}
 
 
@@ -194,8 +196,9 @@ def telegram_pass(cfg, targets, budget, token, chat_id, offset) -> tuple[list, i
                     continue
         ev = evaluate(listing, targets, cfg)
         ai = budget.run(listing, ev, targets, "expert") or budget.run(listing, ev, targets, "tri")
-        if not ai and budget.problem:
-            tg.send(token, chat_id, f"Analyse impossible : {budget.problem}.", reply_to=req["message_id"])
+        if not ai:
+            why = budget.problem or "réponse de l'IA illisible"
+            tg.send(token, chat_id, f"Analyse IA impossible : {why}", reply_to=req["message_id"])
         reco, resale, margin, offer = decide(ev, ai, listing, cfg)
         tg.send(token, chat_id, tg.format_verdict(listing, ev, reco, resale, margin, offer, ai),
                 reply_to=req["message_id"])

@@ -95,20 +95,61 @@ def build_content(listing, prompt: str, max_photos: int) -> list[dict]:
     return content
 
 
+VERDICT_TOOL = {
+    "name": "enregistrer_verdict",
+    "description": "Enregistre ton évaluation de l'annonce.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "pieces_identifiees": {"type": "array", "items": {"type": "object", "properties": {
+                "marque": {"type": "string"}, "modele": {"type": "string"}, "coloris": {"type": "string"},
+                "edition_limitee": {"type": "boolean"}, "revente_estimee_eur": {"type": "number"}}}},
+            "nb_pieces_total": {"type": "integer"},
+            "prix_lu_eur": {"type": ["number", "null"], "description": "prix lu sur les captures, sinon null"},
+            "valeur_revente_totale_eur": {"type": "number"},
+            "edition_limitee": {"type": "boolean"},
+            "risque_contrefacon": {"type": "string", "enum": ["faible", "moyen", "eleve"]},
+            "indices_authenticite": {"type": "string"},
+            "recommandation": {"type": "string", "enum": ["acheter", "faire_une_offre", "encherir", "ignorer"]},
+            "offre_conseillee_eur": {"type": "number"},
+            "questions_au_vendeur": {"type": "string"},
+            "resume": {"type": "string", "description": "une phrase"},
+        },
+        "required": ["valeur_revente_totale_eur", "risque_contrefacon", "recommandation",
+                     "offre_conseillee_eur", "resume"],
+    },
+}
+
+
+def extract_verdict(msg) -> dict:
+    """Lit la réponse : d'abord le formulaire structuré, sinon un JSON dans le texte."""
+    for block in msg.content:
+        if getattr(block, "type", "") == "tool_use" and isinstance(getattr(block, "input", None), dict):
+            return block.input
+    text = "".join(getattr(b, "text", "") for b in msg.content if getattr(b, "type", "") == "text")
+    result = parse_json(text)
+    if not result:
+        raise ValueError(f"réponse non lisible : {text[:150]!r}")
+    return result
+
+
 def analyse(api_key: str, model: str, listing, ev, targets, offer_rule: str, max_photos: int = 4) -> dict:
     import anthropic  # import ici pour que les tests tournent sans la librairie
 
     client = anthropic.Anthropic(api_key=api_key)
-    content = build_content(listing, build_prompt(listing, ev, targets, offer_rule), max_photos)
+    prompt = build_prompt(listing, ev, targets, offer_rule).split("Réponds avec ce format JSON")[0]
+    prompt += "Remplis le formulaire enregistrer_verdict."
+    content = build_content(listing, prompt, max_photos)
+    kwargs = dict(model=model, max_tokens=1500, system=SYSTEM.replace(
+        "Réponds UNIQUEMENT par un objet JSON valide, sans texte autour.",
+        "Donne ta réponse en remplissant le formulaire enregistrer_verdict."),
+        tools=[VERDICT_TOOL], tool_choice={"type": "tool", "name": "enregistrer_verdict"})
     try:
         try:
-            msg = client.messages.create(model=model, max_tokens=1200, system=SYSTEM,
-                                         messages=[{"role": "user", "content": content}])
+            msg = client.messages.create(messages=[{"role": "user", "content": content}], **kwargs)
         except anthropic.BadRequestError:
             # Une image illisible fait échouer l'appel : on réessaie avec le texte seul.
-            msg = client.messages.create(model=model, max_tokens=1200, system=SYSTEM,
-                                         messages=[{"role": "user", "content": content[-1:]}])
+            msg = client.messages.create(messages=[{"role": "user", "content": content[-1:]}], **kwargs)
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
         raise AIAuthError(str(e)) from e
-    text = "".join(block.text for block in msg.content if getattr(block, "type", "") == "text")
-    return parse_json(text)
+    return extract_verdict(msg)
