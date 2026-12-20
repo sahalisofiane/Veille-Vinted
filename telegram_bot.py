@@ -9,8 +9,12 @@ API = "https://api.telegram.org/bot{token}/{method}"
 FILE_API = "https://api.telegram.org/file/bot{token}/{path}"
 
 
-def _call(token: str, method: str, timeout: int = 20, **data) -> dict:
-    r = requests.post(API.format(token=token, method=method), data=data, timeout=timeout)
+def _call(token: str, method: str, **data) -> dict:
+    """Appelle l'API Telegram. Les paramètres sont envoyés tels quels à Telegram."""
+    try:
+        r = requests.post(API.format(token=token, method=method), data=data, timeout=30)
+    except requests.RequestException:
+        return {"ok": False}
     try:
         return r.json()
     except ValueError:
